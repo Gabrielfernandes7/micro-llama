@@ -66,7 +66,7 @@ class SelfAttention(nn.Module):
         mask = torch.tril(torch.ones(seq_len, seq_len)).to(x.device)
         energy = energy.masked_fill(mask == 0, float("-inf"))
 
-        attention = torch.softmax(energy / (self.embed_size ** 0.5), dim=3)
+        attention = torch.softmax(energy / (self.head_dim ** 0.5), dim=3)
 
         out = torch.einsum("nhql,nlhd->nqhd", attention, V)
         out = out.reshape(N, seq_len, embed_size)
