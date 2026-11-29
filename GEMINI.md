@@ -25,7 +25,7 @@ Para evitar erros de `ModuleNotFoundError`, execute a partir da raiz do projeto 
 export PYTHONPATH=$PYTHONPATH:$(pwd)/src
 python3 -m micro_llama.train
 ```
-*Isso irá gerar o arquivo `model.pt` na raiz do projeto.*
+*Gera `model.pt` (checkpoint completo: pesos, config, vocabulário, otimizador). Dados baixáveis: `python3 scripts/download_data.py tiny_shakespeare`.*
 
 ### Generating Text
 ```bash
@@ -36,7 +36,9 @@ python3 -m micro_llama.generate
 
 
 ### Testing
-- **TODO:** Implement unit tests for individual Transformer components (Attention, FeedForward).
+```bash
+pip install -e ".[dev]" && pytest
+```
 
 ---
 

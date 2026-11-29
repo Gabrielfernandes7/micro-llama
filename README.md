@@ -111,18 +111,18 @@ Estratégias:
 ```
 
 micro-llama/
-├── data/
-│   └── data.txt
-├── src/
-│   └── micro_llama/
-│       ├── tokenizer.py
-│       ├── model.py
-│       ├── train.py
-│       ├── generate.py
-│       └── config.py
+├── scripts/download_data.py
+├── src/micro_llama/
+│   ├── config.py       # ModelConfig, TrainConfig
+│   ├── tokenizer.py
+│   ├── dataset.py      # leitura, split treino/val, batches
+│   ├── model.py        # atenção, bloco, MicroLlama
+│   ├── train.py
+│   ├── checkpoint.py   # salvar/carregar checkpoint completo
+│   ├── generate.py
+│   └── data/data.txt
 ├── tests/
 ├── docs/
-├── notebooks/
 └── README.md
 
 ```
@@ -131,43 +131,74 @@ micro-llama/
 
 ## Como usar
 
+### 0. Instalar
+
+```bash
+pip install -e ".[dev]"      # torch + pytest
+# ou, sem instalar: export PYTHONPATH=$PYTHONPATH:$(pwd)/src
+```
+
 ### 1. Preparar os dados
 
-Coloque seu texto em:
+O corpus é um `.txt` simples. O padrão é `src/micro_llama/data/data.txt`.
+Para baixar um corpus pronto (só biblioteca padrão):
 
+```bash
+python3 scripts/download_data.py tiny_shakespeare
+python3 scripts/download_data.py tinystories --max-mb 20
 ```
 
-data/data.txt
-
-```
-
-Sugestão: textos de domínio específico (ex: literatura brasileira)
-
----
+Dica: um único livro só faz o modelo decorar o livro. Misture várias fontes.
 
 ### 2. Treinar o modelo
 
+```bash
+python3 -m micro_llama.train
+python3 -m micro_llama.train --data src/micro_llama/data/datasets/tiny_shakespeare.txt --epochs 10
 ```
 
-python3 -m train.py
+O treino usa batches aleatórios, separa 10% para validação e mostra loss e
+perplexidade por época. Gera `model.pt`, um checkpoint **autossuficiente**
+(pesos, configuração do modelo, vocabulário e estado do otimizador).
 
+### 3. Gerar texto
+
+```bash
+python3 -m micro_llama.generate
 ```
 
-Isso irá gerar:
-
+```python
+from micro_llama.generate import generate
+generate("Era uma vez ", max_new_tokens=200, temperature=0.8, top_k=40, top_p=0.9)
 ```
 
-model.pt
+### 4. Testes
 
+```bash
+pytest
 ```
 
 ---
 
-### 3. Gerar texto
+## Estendendo o core (MoE, Mamba, ...)
+
+O projeto é um **núcleo**: tokenizer, dados, treino, checkpoint e geração não
+dependem do tipo de bloco. Para testar outra arquitetura, escreva um bloco que
+siga o contrato do `TransformerBlock` e passe-o ao modelo:
 
 ```python
-python3 -m generate.py
+class MeuBloco(nn.Module):
+    def __init__(self, config: ModelConfig): ...
+    def forward(self, x):  # (N, seq_len, embed_size) -> mesmo shape
+        ...
+
+model = MicroLlama(config, block_cls=MeuBloco)
+train(block_cls=MeuBloco)
 ```
+
+> Nota: apesar do nome, esta é uma implementação **educacional decoder-only no
+> estilo GPT** (LayerNorm, ReLU, posição absoluta). RMSNorm, RoPE, SwiGLU e KV
+> cache da Llama original são evoluções planejadas.
 
 ---
 

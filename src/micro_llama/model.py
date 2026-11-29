@@ -3,6 +3,7 @@
 import torch
 import torch.nn as nn
 
+
 class SelfAttention(nn.Module):
     """Implementa o mecanismo de Multi-head Self-Attention com máscara causal.
 
@@ -87,16 +88,19 @@ class TransformerBlock(nn.Module):
         feed_forward (nn.Sequential): Rede neural simples de duas camadas lineares.
     """
 
-    def __init__(self, embed_size, heads, forward_expansion):
+    def __init__(self, config):
         """Inicializa o bloco do Transformer.
 
+        Contrato de qualquer bloco trocável: ``Bloco(config: ModelConfig)`` e
+        ``forward(x: (N, seq_len, embed_size)) -> (N, seq_len, embed_size)``.
+
         Args:
-            embed_size (int): Dimensão do embedding.
-            heads (int): Número de cabeças de atenção.
-            forward_expansion (int): Fator de expansão da camada oculta do feed forward.
+            config (ModelConfig): Hiperparâmetros do modelo.
         """
         super().__init__()
-        self.attention = SelfAttention(embed_size, heads)
+        embed_size = config.embed_size
+        forward_expansion = config.forward_expansion
+        self.attention = SelfAttention(embed_size, config.heads)
         self.norm1 = nn.LayerNorm(embed_size)
         self.norm2 = nn.LayerNorm(embed_size)
 
@@ -136,38 +140,26 @@ class MicroLlama(nn.Module):
         fc_out (nn.Linear): Camada de saída para o espaço do vocabulário.
     """
 
-    def __init__(
-        self,
-        vocab_size,
-        embed_size=128,
-        num_layers=2,
-        heads=4,
-        forward_expansion=4,
-        max_length=100,
-    ):
+    def __init__(self, config, block_cls=TransformerBlock):
         """Configura a MicroLlama.
 
         Args:
-            vocab_size (int): Tamanho total do vocabulário.
-            embed_size (int): Dimensão interna do modelo. Defaults to 128.
-            num_layers (int): Quantidade de blocos Transformer. Defaults to 2.
-            heads (int): Quantidade de cabeças de atenção. Defaults to 4.
-            forward_expansion (int): Expansão do feed forward. Defaults to 4.
-            max_length (int): Comprimento máximo da sequência de entrada. Defaults to 100.
+            config (ModelConfig): Hiperparâmetros da arquitetura.
+            block_cls (type): Classe do bloco repetido ``num_layers`` vezes.
+                Troque por um bloco MoE, Mamba etc. respeitando o contrato de
+                ``TransformerBlock`` (``block_cls(config)`` e shape preservado).
         """
         super().__init__()
-        self.embed_size = embed_size
-        self.token_embedding = nn.Embedding(vocab_size, embed_size)
-        self.position_embedding = nn.Embedding(max_length, embed_size)
+        self.config = config
+        self.embed_size = config.embed_size
+        self.token_embedding = nn.Embedding(config.vocab_size, config.embed_size)
+        self.position_embedding = nn.Embedding(config.max_length, config.embed_size)
 
         self.layers = nn.ModuleList(
-            [
-                TransformerBlock(embed_size, heads, forward_expansion)
-                for _ in range(num_layers)
-            ]
+            [block_cls(config) for _ in range(config.num_layers)]
         )
 
-        self.fc_out = nn.Linear(embed_size, vocab_size)
+        self.fc_out = nn.Linear(config.embed_size, config.vocab_size)
 
     def forward(self, x):
         """Calcula os logits para a próxima predição de token.
@@ -179,6 +171,9 @@ class MicroLlama(nn.Module):
             torch.Tensor: Logits de saída (N, seq_len, vocab_size).
         """
         N, seq_len = x.shape
+        assert seq_len <= self.config.max_length, (
+            f"seq_len {seq_len} excede max_length {self.config.max_length}"
+        )
         positions = torch.arange(0, seq_len).expand(N, seq_len).to(x.device)
 
         x = self.token_embedding(x) + self.position_embedding(positions)
