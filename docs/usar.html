@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Micro Llama: como rodar o projeto</title>
+  <meta name="description" content="Passo a passo para rodar a Micro Llama e o que é cada arquivo do código.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Pixelify+Sans:wght@400;600&family=VT323&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+
+  <style>
+    /* ============ PALETA 16 BITS ============ */
+    :root {
+      --ink: #1a1020;
+      --paper: #fff3d6;
+      --paper-2: #f5e2b8;
+      --sky-1: #2f6fd6;
+      --sky-2: #4f9be8;
+      --sky-3: #86c5f2;
+      --sky-4: #c4e6fb;
+      --grass: #5dbb3f;
+      --dirt: #8a5a2b;
+      --tan: #f2c98a;
+      --pink: #ff6b8a;
+      --yellow: #ffd23f;
+      --purple: #7a4fb0;
+      --mint: #6fe3b0;
+    }
+
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--sky-1);
+      color: var(--ink);
+      font-family: "Pixelify Sans", "Trebuchet MS", system-ui, sans-serif;
+      font-size: 18px;
+      line-height: 1.6;
+      image-rendering: pixelated;
+      -webkit-font-smoothing: none;
+    }
+    /* fundo de céu em faixas, com a mesma paleta de 4 tons */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background: linear-gradient(var(--sky-1) 0 25%, var(--sky-2) 25% 50%, var(--sky-3) 50% 75%, var(--sky-4) 75% 100%);
+    }
+
+    h1, .pix, .stage-tag { font-family: "Press Start 2P", monospace; font-weight: 400; letter-spacing: 0; }
+    h2, h3 { font-family: "Pixelify Sans", system-ui, sans-serif; font-weight: 600; letter-spacing: 0; text-transform: lowercase; }
+    h2::first-letter, h3::first-letter { text-transform: uppercase; }
+    h1 { font-size: clamp(26px, 5.4vw, 48px); line-height: 1.3; margin: 0; text-shadow: 4px 4px 0 var(--ink); color: var(--paper); }
+    h2 { font-size: clamp(26px, 3.6vw, 34px); line-height: 1.2; margin: 0 0 16px; text-wrap: balance; }
+    h3 { font-size: 21px; line-height: 1.3; margin: 0 0 10px; }
+    p { margin: 0 0 14px; max-width: 68ch; }
+    li { max-width: 66ch; }
+    ul { margin-top: 0; }
+    strong { background: var(--yellow); padding: 0 4px; box-shadow: 0 0 0 2px var(--ink) inset; }
+    em { font-style: normal; color: var(--purple); font-weight: bold; }
+    a { color: inherit; }
+    code, pre { font-family: "VT323", "Courier New", monospace; }
+    code { background: var(--paper-2); padding: 0 6px; font-size: 21px; border: 2px solid var(--ink); }
+
+    /* ============ CAIXAS DE JOGO ============ */
+    .panel {
+      background: var(--paper);
+      border: 4px solid var(--ink);
+      box-shadow: 8px 8px 0 var(--ink);
+      padding: 22px 24px;
+      position: relative;
+    }
+    .panel.dark { background: var(--ink); color: var(--paper); box-shadow: 8px 8px 0 #000; }
+    .panel.mint { background: var(--mint); }
+    .panel.pink { background: var(--pink); }
+    .panel.yellow { background: var(--yellow); }
+    .panel.sky { background: var(--sky-4); }
+
+    /* dialog box de RPG */
+    .dialog {
+      background: var(--ink);
+      color: var(--paper);
+      border: 4px solid var(--paper);
+      outline: 4px solid var(--ink);
+      box-shadow: 0 0 0 4px var(--ink), 8px 8px 0 4px rgba(0,0,0,.35);
+      padding: 18px 22px;
+    }
+    .dialog strong { background: var(--pink); color: var(--ink); box-shadow: none; }
+    .dialog em { color: var(--yellow); }
+
+    /* etapa de fase */
+    .stage-tag {
+      display: inline-block;
+      font-family: "Press Start 2P", monospace;
+      font-size: 12px;
+      background: var(--ink);
+      color: var(--yellow);
+      padding: 8px 10px;
+      margin-bottom: 14px;
+    }
+
+    /* código */
+    pre {
+      background: var(--ink);
+      color: var(--paper);
+      border: 4px solid var(--ink);
+      box-shadow: inset 0 0 0 2px #3a2a48;
+      padding: 14px 16px;
+      overflow-x: auto;
+      font-size: 21px;
+      line-height: 1.35;
+      margin: 0 0 14px;
+    }
+    pre .k { color: var(--yellow); }
+    pre .f { color: var(--mint); }
+    pre .c { color: #8c7aa6; }
+
+    /* linhas do código explicadas */
+    .lines { display: grid; gap: 10px; }
+    .line { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+    .line code { display: block; white-space: pre-wrap; word-break: break-word; }
+    @media (min-width: 720px) { .line { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; } }
+
+    /* barras de HUD */
+    .hud { display: grid; gap: 10px; }
+    .hud-row { display: grid; grid-template-columns: 90px minmax(0, 1fr) 64px; gap: 10px; align-items: center; font-size: 18px; }
+    .bar { height: 20px; background: var(--paper-2); border: 3px solid var(--ink); }
+    .bar > i { display: block; height: 100%; background: var(--pink); }
+
+    /* tabela */
+    table { width: 100%; border-collapse: collapse; font-size: 18px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 3px solid var(--ink); }
+    th { font-family: "Pixelify Sans", sans-serif; font-weight: 600; font-size: 16px; background: var(--ink); color: var(--paper); }
+    tbody tr:nth-child(odd) { background: rgba(26,16,32,.06); }
+
+    /* figuras */
+    figure { margin: 0; }
+    .diagram { overflow-x: auto; }
+    figure svg { display: block; width: 100%; min-width: 640px; height: auto; shape-rendering: crispEdges; }
+    figcaption { font-size: 17px; margin-top: 12px; max-width: 68ch; }
+
+    /* divisória em degraus */
+    .steps-div {
+      height: 16px;
+      background:
+        linear-gradient(90deg, var(--ink) 0 100%) top / 100% 4px no-repeat,
+        repeating-linear-gradient(90deg, var(--ink) 0 16px, transparent 16px 32px) bottom / 100% 12px no-repeat;
+      margin: 56px 0 40px;
+    }
+
+    /* animações em passos (sem interpolação suave) */
+    .bob16 { animation: bob16 1.6s steps(2, end) infinite; }
+    @keyframes bob16 { 0% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+    .blink { animation: blink 1.2s steps(1, end) infinite; }
+    @keyframes blink { 0%, 90% { opacity: 1; } 91%, 100% { opacity: 0; } }
+
+    /* KaTeX na paleta do jogo */
+    .katex-display { overflow-x: auto; overflow-y: hidden; padding: 6px 0; }
+    .panel .katex { color: var(--ink); }
+    .dialog .katex { color: var(--paper); }
+
+    :focus-visible { outline: 4px solid var(--yellow); outline-offset: 3px; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+    main { max-width: 980px; margin: 0 auto; padding: 0 18px 80px; }
+    section { scroll-margin-top: 16px; }
+    .grid-2, .grid-3 { display: grid; gap: 26px; margin-top: 26px; }
+    .grid-3 { gap: 20px; }
+    @media (min-width: 760px) { .grid-2 { grid-template-columns: 1fr 1fr; } .grid-3 { grid-template-columns: 1fr 1fr 1fr; } }
+    .sec { margin-top: 72px; }
+    .lead { font-size: 20px; }
+    .lead-box { font-size: 20px; background: var(--paper); border: 4px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); padding: 16px 18px; }
+    .small { font-size: 18px; }
+    .figure-box { margin-top: 22px; padding: 16px; }
+
+    /* ============ CABEÇALHO ============ */
+    .hero { padding: 48px 18px 20px; }
+    .subtitle { font-size: clamp(24px, 3.6vw, 34px); font-weight: 600; color: var(--paper); text-shadow: 3px 3px 0 var(--ink); margin: 14px 0 0; max-width: none; line-height: 1.2; }
+    .hero-inner { max-width: 980px; margin: 0 auto; display: grid; gap: 34px; align-items: center; }
+    @media (min-width: 860px) { .hero-inner { grid-template-columns: 1.2fr .9fr; } }
+    .nav { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+    .nav a {
+      font-family: "Pixelify Sans", sans-serif; font-weight: 600; font-size: 16px; text-decoration: none;
+      background: var(--paper); border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink);
+      padding: 6px 10px; color: var(--ink);
+    }
+    .nav a:hover { background: var(--yellow); }
+    .mascot-frame { background: var(--sky-4); border: 4px solid var(--ink); box-shadow: 8px 8px 0 var(--ink); padding: 12px; margin: 0; }
+    .mascot-frame img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+  </style>
+</head>
+<body>
+<header class="hero">
+  <div class="hero-inner">
+    <div class="stage-tag">GUIA PRÁTICO</div>
+    <h1>COMO RODAR A MICRO LLAMA</h1>
+    <p class="lead">Do zero ao primeiro texto gerado, e depois um mapa de cada arquivo do código.</p>
+    <nav class="nav" aria-label="Seções">
+      <a href="#passos">Passo a passo</a>
+      <a href="#mapa">Mapa do código</a>
+      <a href="#hiper">Hiperparâmetros</a>
+      <a href="index.html">Voltar à explicação</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section id="passos" class="sec">
+    <div class="stage-tag">PARTE 1</div>
+    <h2>PASSO A PASSO</h2>
+    <p class="lead">Você precisa de Python 3.10 ou mais novo e de um terminal. Todos os comandos rodam na raiz do projeto.</p>
+
+    <div class="panel">
+      <h3>1 · BAIXAR O PROJETO E CRIAR O AMBIENTE</h3>
+      <pre>git clone https://github.com/Gabrielfernandes7/micro-llama.git
+cd micro-llama
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"    <span class="c"># instala o torch e o pytest</span></pre>
+      <p class="small">No Windows, use <code>.venv\Scripts\activate</code> no lugar do <code>source</code>.</p>
+    </div>
+
+    <div class="panel" style="margin-top:22px">
+      <h3>2 · RODAR OS TESTES</h3>
+      <pre>pytest</pre>
+      <p class="small">Se tudo passar, o código base está funcionando. Os testes são rápidos e não precisam de dados.</p>
+    </div>
+
+    <div class="panel" style="margin-top:22px">
+      <h3>3 · ESCOLHER O CORPUS</h3>
+      <p>O modelo aprende com um arquivo <code>.txt</code>. O padrão é <code>src/micro_llama/data/data.txt</code>, o texto de <em>Dom Casmurro</em>. Para usar Shakespeare:</p>
+      <pre>python3 scripts/download_data.py tiny_shakespeare</pre>
+      <p class="small">Corpus pequeno faz o modelo decorar. Misture fontes para um resultado mais variado.</p>
+    </div>
+
+    <div class="panel" style="margin-top:22px">
+      <h3>4 · TREINAR</h3>
+      <pre>python3 -m micro_llama.train --data src/micro_llama/data/datasets/tiny_shakespeare.txt --out model_shakespeare.pt --epochs 10</pre>
+      <p>O treino mostra, a cada época, a <strong>loss</strong> (o erro) de treino e de validação e a <strong>perplexidade</strong>. O resultado é um arquivo <code>.pt</code>: um checkpoint com pesos, configuração, vocabulário e estado do otimizador. Ele funciona sozinho, sem precisar do corpus.</p>
+      <p class="small">Use <code>--out</code> para não sobrescrever o <code>model.pt</code> existente.</p>
+    </div>
+
+    <div class="panel" style="margin-top:22px">
+      <h3>5 · GERAR TEXTO</h3>
+      <pre><span class="k">from</span> micro_llama.generate <span class="k">import</span> generate
+
+<span class="f">print</span>(generate(<span class="c">"ROMEO:"</span>, max_new_tokens=300, temperature=0.8,
+               top_k=40, top_p=0.9, model_path=<span class="c">"model_shakespeare.pt"</span>))</pre>
+      <p>Cada parâmetro controla uma parte da escolha de letras:</p>
+      <ul>
+        <li><code>max_new_tokens</code>: quantas letras novas gerar.</li>
+        <li><code>temperature</code>: quanto o modelo arrisca. Valores baixos (0.3 a 0.5) geram texto mais previsível. Zero escolhe sempre a letra mais provável.</li>
+        <li><code>top_k</code>: sorteia só entre as K letras mais prováveis.</li>
+        <li><code>top_p</code>: sorteia só entre as letras que somam uma probabilidade P (núcleo).</li>
+      </ul>
+    </div>
+
+    <div class="panel" style="margin-top:22px">
+      <h3>6 · SE ALGO DER ERRADO</h3>
+      <ul>
+        <li><code>Erro: checkpoint não encontrado</code>: o arquivo <code>.pt</code> não existe. Treine antes.</li>
+        <li><code>No module named 'numpy'</code>: é só um aviso. O projeto não usa NumPy.</li>
+        <li>Texto sem sentido: é o esperado com poucas épocas e um modelo de 434 mil parâmetros. Treine mais ou use mais dados.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="mapa" class="sec">
+    <div class="stage-tag">PARTE 2</div>
+    <h2>MAPA DO CÓDIGO</h2>
+    <p class="lead">Cada arquivo tem uma responsabilidade. Você pode ler na ordem da tabela: do dado ao texto gerado.</p>
+    <div class="panel">
+      <table>
+        <thead><tr><th>ARQUIVO</th><th>O QUE FAZ</th></tr></thead>
+        <tbody>
+          <tr><td><code>config.py</code></td><td>Define as duas configurações: <code>ModelConfig</code> (arquitetura) e <code>TrainConfig</code> (treino).</td></tr>
+          <tr><td><code>tokenizer.py</code></td><td>Transforma texto em números e de volta. Cria o vocabulário com as letras do corpus.</td></tr>
+          <tr><td><code>dataset.py</code></td><td>Lê o corpus, separa treino e validação e sorteia os lotes (batches) de letras.</td></tr>
+          <tr><td><code>model.py</code></td><td>A rede neural: atenção, bloco Transformer e o modelo completo.</td></tr>
+          <tr><td><code>train.py</code></td><td>O laço de treino: sorteia um lote, calcula o erro, corrige os pesos e repete.</td></tr>
+          <tr><td><code>checkpoint.py</code></td><td>Salva e carrega o <code>.pt</code> completo.</td></tr>
+          <tr><td><code>generate.py</code></td><td>Carrega o modelo e gera texto letra por letra.</td></tr>
+          <tr><td><code>scripts/download_data.py</code></td><td>Baixa corpus pronto, como o Shakespeare.</td></tr>
+          <tr><td><code>tests/test_core.py</code></td><td>Testes automáticos do núcleo, rodados com <code>pytest</code>.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid-3" style="margin-top:26px">
+      <div class="panel pink"><h3>model.py · SelfAttention</h3><p class="small" style="margin:0">Calcula, para cada letra, quais letras anteriores importam. Usa Q, K e V e a máscara causal, que impede olhar o futuro.</p></div>
+      <div class="panel sky"><h3>model.py · TransformerBlock</h3><p class="small" style="margin:0">Junta atenção e uma rede feed-forward, com normalização (LayerNorm) e atalhos (conexões residuais).</p></div>
+      <div class="panel yellow"><h3>model.py · MicroLlama</h3><p class="small" style="margin:0">Soma embedding de letra e de posição, passa pelos blocos empilhados e devolve uma nota para cada letra do vocabulário.</p></div>
+    </div>
+
+    <div class="panel" style="margin-top:26px">
+      <h3>COMO OS ARQUIVOS SE CHAMAM</h3>
+      <ol>
+        <li><code>train.py</code> chama <code>dataset.py</code> para ler e sortear lotes, e <code>tokenizer.py</code> para criar o vocabulário.</li>
+        <li><code>train.py</code> cria o <code>MicroLlama</code> de <code>model.py</code> com um <code>ModelConfig</code>.</li>
+        <li>Ao final, <code>checkpoint.py</code> salva tudo em um único <code>.pt</code>.</li>
+        <li><code>generate.py</code> carrega esse arquivo e repete: calcula as notas, sorteia uma letra, acrescenta ao texto.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="hiper" class="sec">
+    <div class="stage-tag">PARTE 3</div>
+    <h2>HIPERPARÂMETROS</h2>
+    <p class="lead">Valores que você define antes do treino. Eles ficam em <code>config.py</code> e são gravados no checkpoint.</p>
+    <div class="panel">
+      <table>
+        <thead><tr><th>O QUÊ</th><th>PADRÃO</th><th>SIGNIFICADO</th><th>ONDE MUDAR</th></tr></thead>
+        <tbody>
+          <tr><td>embed_size</td><td>128</td><td>tamanho do vetor de cada letra</td><td>código</td></tr>
+          <tr><td>num_layers</td><td>2</td><td>quantos blocos empilhados</td><td>código</td></tr>
+          <tr><td>heads</td><td>4</td><td>cabeças de atenção por bloco</td><td>código</td></tr>
+          <tr><td>forward_expansion</td><td>4</td><td>o feed-forward abre 128 → 512</td><td>código</td></tr>
+          <tr><td>max_length</td><td>100</td><td>maior posição aprendida</td><td>código</td></tr>
+          <tr><td>seq_length</td><td>32</td><td>tamanho de cada trecho no treino</td><td><code>--seq-length</code></td></tr>
+          <tr><td>batch_size</td><td>32</td><td>trechos por passo</td><td><code>--batch-size</code></td></tr>
+          <tr><td>epochs</td><td>10</td><td>quantas passadas pelo treino</td><td><code>--epochs</code></td></tr>
+          <tr><td>steps_per_epoch</td><td>100</td><td>passos de correção por época</td><td><code>--steps-per-epoch</code></td></tr>
+          <tr><td>learning_rate</td><td>3e-4</td><td>tamanho de cada correção</td><td><code>--lr</code></td></tr>
+          <tr><td>val_fraction</td><td>0.1</td><td>parte do corpus reservada para validação</td><td>código</td></tr>
+          <tr><td>seed</td><td>1337</td><td>semente do sorteio, para repetir resultados</td><td><code>--seed</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small" style="margin-top:18px">Sem nenhum ajuste, o modelo tem cerca de 434 mil parâmetros, contra 7 bilhões do Llama 7B.</p>
+  </section>
+
+  <footer class="dialog sec" style="text-align:center">
+    <p class="lead" style="margin:0 auto">Quer entender o porquê de cada conta? Volte à <a href="index.html">explicação completa</a>.</p>
+  </footer>
+</main>
+</body>
+</html>
